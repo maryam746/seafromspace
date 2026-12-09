@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeaFromSpace</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3f6f4;--ink:#12343b;--muted:#55706f;--line:#cfdcd8;--debris:#c2410c;--algae:#2a8a57}
+@media (prefers-color-scheme:dark){:root{--paper:#14262a;--ink:#e6f0ee;--muted:#9fb7b3;--line:#2c474b;--debris:#ff8a50;--algae:#5fd39a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);display:flex}
+aside{width:340px;padding:28px 24px;border-right:1px solid var(--line);overflow:auto;flex:none}
+h1{font:600 30px/1.1 Fraunces,Georgia,serif;margin:0 0 8px}
+p{margin:0 0 16px;color:var(--muted);max-width:34ch}
+#map{flex:1;min-height:100%}
+.status{padding:12px 0;border-block:1px solid var(--line);margin-bottom:18px}
+.status b{display:block;font-weight:500}
+label{display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+small{display:block;margin-top:22px;color:var(--muted)}
+input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:760px){body{flex-direction:column-reverse}aside{width:100%;max-height:44vh;border-right:0;border-top:1px solid var(--line)}#map{min-height:56vh}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>SeaFromSpace</h1>
+  <p>Floating debris and algae along the Karachi coast, detected from Sentinel-2 satellite images.</p>
+  <div class="status" id="status">Loading latest scene…</div>
+  <label><input type="checkbox" id="t-floating" checked><span class="sw" style="background:var(--debris)"></span>Floating matter (debris, foam, mixed)</label>
+  <label><input type="checkbox" id="t-algae" checked><span class="sw" style="background:var(--algae)"></span>Algae candidates</label>
+  <small>Each shape is an automated detection, not a confirmed observation. Pixels are 10 m wide, so small items are not visible, and cloud cover can hide areas.</small>
+</aside>
+<div id="map" role="application" aria-label="Map of detections"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const map = L.map("map").setView([24.8, 67.05], 10);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom: 18, attribution: "Imagery &copy; Esri"});
+L.control.layers({"Street": osm, "Satellite": sat}).addTo(map);
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const names = {floating: "Floating matter", algae: "Algae candidate"};
+const groups = {floating: L.layerGroup().addTo(map), algae: L.layerGroup().addTo(map)};
+
+fetch("data/latest.geojson").then(r => r.json()).then(g => {
+  const m = g.metadata || {}, st = document.getElementById("status");
+  st.innerHTML = m.status === "ok"
+    ? `<b>Scene from ${m.scene_date}</b>${g.features.length} detections, ${m.cloud_cover == null ? "?" : Math.round(m.cloud_cover)}% scene cloud cover`
+    : `<b>No map data yet</b>${m.status || "The weekly update has not run."}`;
+  g.features.forEach(f => {
+    const cls = f.properties.class, c = css(cls === "floating" ? "--debris" : "--algae");
+    L.geoJSON(f, {style: {color: c, fillColor: c, weight: 1, fillOpacity: .5}})
+      .bindPopup(`${names[cls]}<br>about ${f.properties.area_m2.toLocaleString()} m²`)
+      .addTo(groups[cls]);
+  });
+}).catch(() => document.getElementById("status").textContent = "Could not load map data.");
+
+for (const k in groups)
+  document.getElementById("t-" + k).addEventListener("change", e =>
+    e.target.checked ? groups[k].addTo(map) : map.removeLayer(groups[k]));
+</script>
+</body>
+</html>
