@@ -60,5 +60,6 @@ def baseline_masks(bands, fdi_thr=C.FDI_THRESHOLD, ndci_thr=C.NDCI_THRESHOLD):
         valid &= bands[k] > -0.05  # blank pixels become negative after the offset
     f = fdi(bands["B04"], bands["B06"], bands["B08"], bands["B11"])
     floating = candidates & context & (f > fdi_thr) & valid
-    algae = water & context & (ndci(bands["B05"], bands["B04"]) > ndci_thr) & valid
+    algae_ctx = open_water_context(water, C.ALGAE_CONTEXT_PX, C.ALGAE_OPEN_FRAC)
+    algae = water & algae_ctx & (ndci(bands["B05"], bands["B04"]) > ndci_thr) & valid
     return {"floating": floating, "algae": algae}

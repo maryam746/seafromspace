@@ -12,3 +12,5 @@ CLOUD_SCL = (3, 8, 9, 10)  # shadow, cloud medium/high, cirrus
 CONTEXT_PX = 31           # window (pixels) used to check we are in open water
 OPEN_WATER_FRACTION = 0.6  # share of that window that must be water
 MIN_WATER_PX = 2000        # ignore water bodies smaller than ~0.2 km2 (ponds, roofs, shadows)
+ALGAE_CONTEXT_PX = 101     # algae must sit in a ~1 km window that is almost all water
+ALGAE_OPEN_FRAC = 0.9      # keeps creeks, mangroves and tidal flats out

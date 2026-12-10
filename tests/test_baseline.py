@@ -86,3 +86,16 @@ def test_small_dark_pond_in_land_is_ignored():
         b[k][20:50, 20:50] = v  # 900 px pond with algae-like signal
     m = baseline_masks(b)
     assert not m["algae"].any()
+
+
+def test_algae_in_creek_like_water_is_ignored_but_open_sea_is_kept():
+    size = 256
+    b = synthetic_scene(size)  # open water everywhere
+    for k, v in dict(B03=0.10, B04=0.12, B05=0.14, B06=0.20, B08=0.30, B11=0.25).items():
+        for c in range(160, size, 24):  # 12 px wide land stripes: water fraction ~0.5
+            b[k][:, c:c + 12] = v
+    b["B05"][:, :150] = 0.06  # algae-like signal in the open sea (left part)
+    b["SCL"][:, 160:] = 4
+    m = baseline_masks(b)
+    assert m["algae"][:, :100].any()
+    assert not m["algae"][:, 190:].any()
